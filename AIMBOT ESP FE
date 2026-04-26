@@ -1,0 +1,241 @@
+-- Cosmic Hub ULTRA FINAL
+
+local player = game.Players.LocalPlayer
+local camera = workspace.CurrentCamera
+local runService = game:GetService("RunService")
+local UIS = game:GetService("UserInputService")
+
+-- GUI (NÃO SOME)
+local gui = Instance.new("ScreenGui")
+gui.Name = "CosmicHub"
+gui.Parent = player:WaitForChild("PlayerGui")
+gui.ResetOnSpawn = false
+
+-- BOTÃO
+local toggle = Instance.new("TextButton", gui)
+toggle.Size = UDim2.new(0,60,0,60)
+toggle.Position = UDim2.new(0,20,0.5,-30)
+toggle.Text = "☄️"
+toggle.BackgroundColor3 = Color3.fromRGB(40,40,70)
+
+-- MENU
+local frame = Instance.new("Frame", gui)
+frame.Size = UDim2.new(0,300,0,420)
+frame.Position = UDim2.new(0.5,-150,0.5,-210)
+frame.Visible = false
+frame.BackgroundColor3 = Color3.fromRGB(20,20,35)
+
+toggle.MouseButton1Click:Connect(function()
+	frame.Visible = not frame.Visible
+end)
+
+-- DRAG
+local function dragify(obj)
+	local dragging, start, startPos
+	
+	obj.InputBegan:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseButton1 then
+			dragging = true
+			start = input.Position
+			startPos = obj.Position
+		end
+	end)
+	
+	obj.InputEnded:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseButton1 then
+			dragging = false
+		end
+	end)
+	
+	UIS.InputChanged:Connect(function(input)
+		if dragging and input.UserInputType == Enum.UserInputType.MouseMovement then
+			local delta = input.Position - start
+			obj.Position = UDim2.new(
+				startPos.X.Scale,
+				startPos.X.Offset + delta.X,
+				startPos.Y.Scale,
+				startPos.Y.Offset + delta.Y
+			)
+		end
+	end)
+end
+
+dragify(frame)
+dragify(toggle)
+
+-- ESP
+local espOn = false
+
+local function createESP(char)
+	if not char then return end
+	
+	local old = char:FindFirstChild("ESP")
+	if old then old:Destroy() end
+	
+	if espOn then
+		local h = Instance.new("Highlight")
+		h.Name = "ESP"
+		h.FillColor = Color3.fromRGB(255,0,0)
+		h.OutlineColor = Color3.fromRGB(255,255,255)
+		h.Parent = char
+	end
+end
+
+local function applyESPAll()
+	for _, plr in pairs(game.Players:GetPlayers()) do
+		if plr ~= player then
+			
+			if plr.Character then
+				createESP(plr.Character)
+			end
+			
+			plr.CharacterAdded:Connect(function(char)
+				task.wait(0.5)
+				createESP(char)
+			end)
+		end
+	end
+end
+
+local espBtn = Instance.new("TextButton", frame)
+espBtn.Size = UDim2.new(1,-20,0,40)
+espBtn.Position = UDim2.new(0,10,0,60)
+espBtn.Text = "ESP"
+
+espBtn.MouseButton1Click:Connect(function()
+	espOn = not espOn
+	
+	if espOn then
+		applyESPAll()
+	else
+		for _, plr in pairs(game.Players:GetPlayers()) do
+			if plr.Character then
+				local h = plr.Character:FindFirstChild("ESP")
+				if h then h:Destroy() end
+			end
+		end
+	end
+end)
+
+-- FOV
+local fov = 150
+local fovOn = true
+
+local circle = Drawing.new("Circle")
+circle.Visible = true
+circle.Thickness = 2
+circle.Radius = fov
+circle.Color = Color3.fromRGB(255,0,0)
+circle.Filled = false
+
+local fovToggle = Instance.new("TextButton", frame)
+fovToggle.Size = UDim2.new(1,-20,0,40)
+fovToggle.Position = UDim2.new(0,10,0,110)
+fovToggle.Text = "FOV ON/OFF"
+
+local fovPlus = Instance.new("TextButton", frame)
+fovPlus.Size = UDim2.new(0.48,-5,0,40)
+fovPlus.Position = UDim2.new(0,10,0,160)
+fovPlus.Text = "FOV +"
+
+local fovMinus = Instance.new("TextButton", frame)
+fovMinus.Size = UDim2.new(0.48,-5,0,40)
+fovMinus.Position = UDim2.new(0.52,5,0,160)
+fovMinus.Text = "FOV -"
+
+fovToggle.MouseButton1Click:Connect(function()
+	fovOn = not fovOn
+	circle.Visible = fovOn
+end)
+
+fovPlus.MouseButton1Click:Connect(function()
+	fov = fov + 20
+	circle.Radius = fov
+end)
+
+fovMinus.MouseButton1Click:Connect(function()
+	fov = math.max(20, fov - 20)
+	circle.Radius = fov
+end)
+
+-- AIMBOT
+local aimOn = false
+
+local aimBtn = Instance.new("TextButton", frame)
+aimBtn.Size = UDim2.new(1,-20,0,40)
+aimBtn.Position = UDim2.new(0,10,0,210)
+aimBtn.Text = "Aimbot"
+
+aimBtn.MouseButton1Click:Connect(function()
+	aimOn = not aimOn
+end)
+
+runService.RenderStepped:Connect(function()
+	local viewport = camera.ViewportSize
+	local center = Vector2.new(viewport.X/2, viewport.Y/2)
+	
+	circle.Position = center
+	
+	if not aimOn or not fovOn then return end
+	
+	local closest = nil
+	local shortest = fov
+	
+	for _, plr in pairs(game.Players:GetPlayers()) do
+		if plr ~= player and plr.Character and plr.Character:FindFirstChild("Head") then
+			
+			local pos, visible = camera:WorldToViewportPoint(plr.Character.Head.Position)
+			
+			if visible then
+				local dist = (Vector2.new(pos.X, pos.Y) - center).Magnitude
+				
+				if dist < shortest then
+					shortest = dist
+					closest = plr.Character.Head
+				end
+			end
+		end
+	end
+	
+	if closest then
+		camera.CFrame = camera.CFrame:Lerp(
+			CFrame.new(camera.CFrame.Position, closest.Position),
+			0.25
+		)
+	end
+end)
+
+-- NOCLIP
+local noclipOn = false
+
+local noclipBtn = Instance.new("TextButton", frame)
+noclipBtn.Size = UDim2.new(1,-20,0,40)
+noclipBtn.Position = UDim2.new(0,10,0,260)
+noclipBtn.Text = "Noclip"
+
+noclipBtn.MouseButton1Click:Connect(function()
+	noclipOn = not noclipOn
+end)
+
+runService.Stepped:Connect(function()
+	if noclipOn then
+		local char = player.Character
+		if char then
+			for _, part in pairs(char:GetDescendants()) do
+				if part:IsA("BasePart") then
+					part.CanCollide = false
+				end
+			end
+		end
+	end
+end)
+
+-- FECHAR
+local closeBtn = Instance.new("TextButton", frame)
+closeBtn.Size = UDim2.new(1,-20,0,40)
+closeBtn.Position = UDim2.new(0,10,0,310)
+closeBtn.Text = "Fechar"
+
+closeBtn.MouseButton1Click:Connect(function()
+	frame.Visible = false
+end)
